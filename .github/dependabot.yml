@@ -1,0 +1,21 @@
+# One pull request a week per source for minor and patch updates, one per major update.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    # The CI merges these on its own: leave time for a hijacked release to be noticed.
+    cooldown: { default-days: 3 }
+    commit-message: { prefix: build }
+    ignore:
+      # @astrojs/check only accepts TypeScript 5 or 6. Remove once it takes 7.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+    groups:
+      npm: { update-types: [minor, patch] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    commit-message: { prefix: ci }
+    groups:
+      actions: { update-types: [minor, patch] }

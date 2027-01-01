@@ -1,0 +1,58 @@
+name: ci
+on:
+  pull_request:
+  push: { branches: [main] }
+  workflow_dispatch:
+  # Just after midnight in Strasbourg and still the same day in UTC: the countdown counts from the day it is read, and the weeks stay whole.
+  schedule: [{ cron: "20 23 * * *" }]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm run check
+      # Without the secrets (Dependabot, forks), the page builds without data.
+      - run: npm run build
+        env:
+          STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
+          STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
+          STRAVA_REFRESH_TOKEN: ${{ secrets.STRAVA_REFRESH_TOKEN }}
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: dist }
+  publish:
+    needs: check
+    # GitHub Pages needs a public repository.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    permissions: { pages: write, id-token: write }
+    concurrency: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: publish
+  # Minor and patch updates merge on their own. GitHub does not let this token change a workflow, so actions wait for a person.
+  automerge:
+    needs: check
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions: { contents: write, pull-requests: write, actions: write }
+    steps:
+      - uses: dependabot/fetch-metadata@v3
+        id: update
+      - if: >-
+          steps.update.outputs.package-ecosystem != 'github_actions' &&
+          contains(fromJSON('["version-update:semver-minor", "version-update:semver-patch"]'), steps.update.outputs.update-type)
+        # The merge does not start the CI by itself: main is checked and published on request.
+        run: |
+          gh pr merge "$PR" --squash --body "" --match-head-commit "$HEAD"
+          gh workflow run ci.yml --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
