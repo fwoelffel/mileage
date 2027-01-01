@@ -26,9 +26,8 @@ Astro and TypeScript: one static page, built every night. No server, no JavaScri
 - `npm run dev`
 - `npm run check`: lint, types and tests, as in CI
 - `npm run build`: writes `dist/`, which the CI publishes from `main` to GitHub Pages
-- `tools/github.sh`: applies the GitHub settings again, after a change to `.github/ruleset.json` or once the repository is public
 
-The CI only knows `npm run check`, `npm run build` and `dist/`: keep these three names, whatever the stack. `.github/ruleset.json` names the jobs that must pass before a merge: a job added to `ci.yml` is not required until it is there, and a job renamed in one place only blocks every pull request.
+The CI only knows `npm run check`, `npm run build` and `dist/`: keep these three names, whatever the stack. The ruleset of the repository, in its settings on GitHub, names the jobs that must pass before a merge, here `check`: a job added to `ci.yml` is not required until it is there, and a job renamed in one place only blocks every pull request.
 
 ## Contributing
 Commit format, branches, code, tests and what to check before merging:
